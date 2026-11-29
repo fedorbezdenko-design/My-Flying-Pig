@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>My Flying Pig: Infinity v0.12</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#7aa7d8;color:#fff;font:14px system-ui,-apple-system,Segoe UI,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(16,19,28,.18);padding:20px;text-align:center;z-index:20}
+#overlay[hidden]{display:none}
+.panel{background:rgba(16,20,28,.80);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(10px);border-radius:22px;padding:18px 22px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+#overlay .panel{max-width:480px}
+h1{margin:0 0 12px;font-size:30px;line-height:1.05;font-weight:900}
+#message{margin:0 0 16px;font-size:18px}
+#start{border:0;border-radius:14px;background:#fff;color:#161a23;padding:13px 26px;font-weight:900;font-size:16px}
+#pause{position:absolute;right:18px;bottom:26px;width:54px;height:54px;border:0;border-radius:16px;background:rgba(255,255,255,.82);color:#1f2229;font-size:26px;font-weight:800;z-index:15}
+#joy{position:absolute;left:0;top:0;width:132px;height:132px;border-radius:50%;border:2px solid rgba(255,145,190,.65);background:rgba(255,140,188,.16);backdrop-filter:blur(6px);touch-action:none;z-index:14;display:none;transform:translate(-50%,-50%);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#stick{position:absolute;left:43px;top:43px;width:42px;height:42px;border-radius:50%;background:rgba(255,179,214,.90);border:2px solid rgba(255,255,255,.9);box-shadow:0 4px 12px rgba(0,0,0,.18);pointer-events:none}
+#floatingDistance{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:none;color:#fff;font-weight:900;font-size:42px;letter-spacing:1px;text-shadow:0 3px 0 rgba(0,0,0,.28),0 0 10px rgba(0,0,0,.2);z-index:9;white-space:nowrap}
+#speedoWrap{position:absolute;left:16px;top:16px;width:166px;height:166px;pointer-events:none;z-index:12}
+#speedText{position:absolute;right:12%;top:56%;text-align:right;font-weight:900;line-height:.92;text-shadow:0 2px 4px rgba(0,0,0,.35)}
+#speedText .num{font-size:29px}
+#speedText .unit{font-size:12px}
+#bestTag{position:absolute;right:16px;top:18px;padding:10px 14px;border-radius:16px;background:rgba(16,20,28,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(10px);font-weight:700;z-index:12}
+#hint{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);color:rgba(255,255,255,.88);text-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none;z-index:9}
+.arcShadow{filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
+#launch{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:16;width:min(430px,92vw);background:rgba(22,30,44,.82);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(10px);border-radius:18px;padding:14px 16px 16px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+#launch[hidden]{display:none}
+#launchTitle{font-weight:900;font-size:17px;letter-spacing:.4px}
+#launchSub{margin-top:4px;font-size:13px;color:rgba(255,255,255,.82);line-height:1.35}
+#pullbar{height:12px;background:#ffffff26;border-radius:999px;margin:12px 0 8px;overflow:hidden;border:1px solid rgba(255,255,255,.12)}
+#pullfill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ffb458 0%,#ffd86a 45%,#ff6f59 100%)}
+#powerWrap{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#power{font-size:24px;font-weight:900;letter-spacing:.5px;min-width:60px;text-align:right}
+#pullNote{font-size:12px;color:rgba(255,255,255,.72)}
+@media (max-width:700px){#floatingDistance{font-size:34px}#hint{display:none}#speedoWrap{width:144px;height:144px}#speedText{top:56%}#speedText .num{font-size:25px}#joy{width:118px;height:118px}#stick{left:38px;top:38px}#launch{bottom:12px}}
+#launch{pointer-events:none;background:transparent;border:0;box-shadow:none;backdrop-filter:none;width:min(260px,80vw)}#powerWrap{justify-content:center}#power{text-align:center}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="speedoWrap">
+  <svg viewBox="0 0 170 170" width="100%" height="100%" aria-hidden="true">
+<circle cx="85" cy="85" r="79" fill="none" stroke="#101114" stroke-width="6"/>
+<path d="M35.207 126.781 A65 65 0 0 1 23.920 62.769" fill="none" stroke="#69e36f" stroke-width="9" stroke-linecap="round"/>
+<path d="M23.920 62.769 A65 65 0 0 1 73.713 20.987" fill="none" stroke="#dff06b" stroke-width="9" stroke-linecap="round"/>
+<path d="M73.713 20.987 A65 65 0 0 1 117.500 28.708" fill="none" stroke="#ffbf52" stroke-width="9" stroke-linecap="round"/>
+<path d="M117.500 28.708 A65 65 0 0 1 149.013 73.713" fill="none" stroke="#f05b48" stroke-width="9" stroke-linecap="round"/>
+<circle cx="35.207" cy="126.781" r="3.8" fill="#9cff94"/>
+<circle cx="23.920" cy="62.769" r="3.8" fill="#f2ff8a"/>
+<circle cx="73.713" cy="20.987" r="3.8" fill="#ffe060"/>
+<circle cx="117.500" cy="28.708" r="3.8" fill="#ffb258"/>
+<circle cx="149.013" cy="73.713" r="3.8" fill="#ff7d5f"/>
+<g id="needleGroup" transform="translate(85 85) rotate(140)"><path d="M-8 -8 Q4 -11 62 -2 Q66 0 62 2 Q4 11 -8 8 Q-15 0 -8 -8Z" fill="#101114" stroke="#ff4f4f" stroke-width="1.6"/></g></svg>
+  <div id="speedText"><div class="num" id="speed">0</div><div class="unit">км/ч</div></div>
+</div>
+<div id="bestTag">РЕКОРД: <span id="best">0</span> м</div>
+<div id="floatingDistance">0 м</div>
+<div id="launch" hidden>
+  <div id="pullbar"><div id="pullfill"></div></div>
+  <div id="powerWrap"><div id="power">—</div></div>
+</div>
+<div id="joy" aria-label="Джойстик"><div id="stick"></div></div>
+<button id="pause" aria-label="Пауза">Ⅱ</button>
+
+<div id="overlay"><div class="panel"><h1>MY FLYING PIG: INFINITY</h1><p id="message">Загрузка моделей…</p><button id="start" hidden>ИГРАТЬ</button><p><small>Неофициальная фан-мини-игра • v0.12</small></p></div></div>
+<script>
+setTimeout(()=>{
+  const m=document.getElementById("message");
+  if(m.textContent==="Загрузка моделей…")m.textContent="Скрипт не запустился. Проверь интернет и поддержку JavaScript modules в Safari.";
+},35000);
+window.addEventListener("error",e=>{
+  if(document.getElementById("start").hidden)document.getElementById("message").textContent="Ошибка: "+(e.message||"не загрузился скрипт");
+});
+</script>
+<script type="module">
+const msg = document.getElementById('message');
+function deadline(p, label, ms=90000){let timer;return Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+': превышено время загрузки')),ms)})]).finally(()=>clearTimeout(timer));}
+try {
+const T = await deadline(import('three'),'Three.js',30000);
+const {GLTFLoader} = await deadline(import('three/addons/loaders/GLTFLoader.js'),'GLTFLoader',30000);
+const $ = id => document.getElementById(id);
+
+msg.textContent='Создание 3D-сцены…';
+const scene = new T.Scene();
+scene.background = new T.Color(0x8ab8eb);
+scene.fog = new T.Fog(0x82b2e8, 125, 760);
+
+const camera = new T.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 2400);
+const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.4));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = T.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+scene.add(new T.HemisphereLight(0xffffff, 0x9a8c77, 1.85));
+const sun = new T.DirectionalLight(0xfff4df, 1.75);
+sun.position.set(-90, 140, -40);
+scene.add(sun);
+
+const loader = new GLTFLoader();
+const texLoader = new T.TextureLoader();
+const player = new T.Group();
+scene.add(player);
+
+let pigModel, launcher, slingModel, barrierWalls=[], bands=[];
+let aiming=false, running=false, ready=false, crashed=false;
+let pitch=0, yaw=0, targetPitch=0, targetYaw=0, sink=0;
+let speed=0, distance=0, best=0;
+let chunks=[], obstacles=[];
+const anchor=new T.Vector3(0,31.5,15);
+let launchBoostTime = 0;
+let launchBoostSpeed = 130 / 3.6;
+const period = 3500;
+const clamp = T.MathUtils.clamp;
+const keys = new Set();
+const ray = new T.Raycaster();
+const direction = new T.Vector3();
+const old = new T.Vector3();
+const target = new T.Vector3();
+const lookTarget = new T.Vector3();
+const cameraGoal = new T.Vector3();
+const distanceWorld = new T.Vector3();
+let launcherTexture = null;
+
+let pointer = null, joyX=0, joyY=0, joyOriginX=0, joyOriginY=0;
+let aimPointerId = null, aimStartX = 0, aimStartY = 0, pullRaw = 0;
+let previewYaw = 0, previewPitch = 0, previewDX=0, previewDY=0;
+let lastFrame = performance.now();
+
+try { best = Number(localStorage.getItem('pigInfinityBest') || 0); } catch {}
+
+function updateBest(){
+  if (distance > best) {
+    best = Math.floor(distance);
+    try { localStorage.setItem('pigInfinityBest', best); } catch {}
+  }
+  $('best').textContent = best;
+}
+
+function makeWoodTexture(){
+  const c=document.createElement('canvas');
+  c.width=512; c.height=256;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#b98351';
+  ctx.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<150;i++){
+    ctx.strokeStyle = i%3===0 ? '#7b4f2b66' : (i%3===1 ? '#e6c18d55' : '#a56f3f40');
+    ctx.lineWidth = 1 + (i%4)*0.6;
+    const y=i*1.8;
+    ctx.beginPath();
+    ctx.moveTo(0,y);
+    ctx.bezierCurveTo(100,y+Math.sin(i*0.7)*7,310,y+Math.cos(i*0.5)*8,512,y+Math.sin(i*0.9)*4);
+    ctx.stroke();
+  }
+  for(let i=0;i<18;i++){
+    ctx.strokeStyle='#6d4326aa';
+    ctx.lineWidth=2;
+    const x=40+i*26;
+    ctx.beginPath();
+    ctx.arc(x+Math.sin(i)*8, 70+i%2*60, 8+i%3*3, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  const tex=new T.CanvasTexture(c);
+  tex.colorSpace=T.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=T.RepeatWrapping;
+  tex.repeat.set(1.3,1.1);
+  return tex;
+}
+
+function createWoodenWings(){
+  const g = new T.Group();
+  const tex=makeWoodTexture(); tex.repeat.set(1,1);
+  const wood=new T.MeshStandardMaterial({map:tex,roughness:.95,metalness:0,color:0xffd9ad});
+  const plank=new T.Mesh(new T.BoxGeometry(10.6,.20,1.85),wood);
+  g.add(plank);
+  const boltMat=new T.MeshStandardMaterial({color:0x8b7257,roughness:.95});
+  for(const x of [-4.9,4.9]) for(const z of [-.62,.62]){
+    const bolt=new T.Mesh(new T.CylinderGeometry(.045,.045,.018,8),boltMat);bolt.position.set(x,.087,z);g.add(bolt);
+  }
+  return g;
+}
+
+function createBarrierWalls(){
+  const geom = new T.PlaneGeometry(1400, 180);
+  for(const side of [-1,1]){
+    const mat = new T.MeshBasicMaterial({ color:0xff3d3d, transparent:true, opacity:0.0, depthWrite:false, side:T.DoubleSide });
+    const wall = new T.Mesh(geom, mat);
+    wall.rotation.y = side < 0 ? Math.PI/2 : -Math.PI/2;
+    wall.position.set(side*260, 38, 0);
+    scene.add(wall);
+    barrierWalls.push({mesh:wall, side});
+  }
+}
+
+function reset(){
+  player.position.copy(anchor);
+  speed = 0;
+  pitch = 0; yaw = 0; targetPitch = 0; targetYaw = 0;
+  previewPitch = 0; previewYaw = 0; previewDX = 0; previewDY = 0; pullRaw = 0;
+  sink = 0; launchBoostTime = 0; aiming = false; running = false; crashed = false; aimPointerId = null;
+  distance = 0;
+  player.rotation.set(0,0,0);
+  camera.position.set(0, 44, -8);
+  lookTarget.copy(player.position);
+  updateChunks();
+  updateBest();
+  $('speed').textContent = 0;
+  setGauge(0);
+  $('pause').textContent='▶';
+  $('overlay').hidden = false;
+  $('launch').hidden = true;
+  hideJoy();
+}
+
+function updateChunks(){
+  const lap = Math.floor(player.position.z / period);
+  chunks.forEach((c, i) => {
+    const z = (lap + i - 1) * period;
+    if (c.root.position.z !== z) {
+      c.root.position.z = z;
+      c.root.updateMatrixWorld(true);
+      c.items.forEach(o => o.box.copy(o.local).translate(new T.Vector3(0,0,z)));
+    }
+  });
+}
+
+function setRunning(v){
+  running = v;
+  $('overlay').hidden = v;
+  $('pause').textContent = v ? 'Ⅱ' : '▶';
+  if (!v && ready && !crashed && !aiming) {
+    $('message').textContent = 'Пауза';
+    $('start').textContent = 'ПРОДОЛЖИТЬ';
+    $('start').hidden = false;
+  }
+}
+
+function fail(reason='Столкновение!'){
+  crashed = true;
+  running = false;
+  aiming = false;
+  updateBest();
+  $('launch').hidden = true;
+  $('overlay').hidden = false;
+  $('message').textContent = `${reason} Дистанция: ${Math.floor(distance)} м`;
+  $('start').textContent = 'ЕЩЁ РАЗ';
+  $('start').hidden = false;
+  $('pause').textContent = '▶';
+  hideJoy();
+}
+
+$('start').onclick = () => {
+  if (!ready) return;
+  if (crashed) reset();
+  if (!running && distance===0 && speed===0 && !aiming) beginAim();
+  else if (!aiming) setRunning(true);
+};
+$('pause').onclick = () => { if (ready && !crashed && !aiming && speed>0) setRunning(!running); };
+
+window.addEventListener('keydown', e => {
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Escape' && !e.repeat && ready && !crashed && !aiming) setRunning(!running);
+  keys.add(e.code);
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', () => { keys.clear(); hideJoy(); if (running) setRunning(false); });
+
+const joy = $('joy');
+function showJoy(x,y){ joy.style.left=x+'px'; joy.style.top=y+'px'; joy.style.display='block'; joyOriginX=x; joyOriginY=y; }
+function moveJoyAt(x,y){
+  const lim = joy.clientWidth * 0.32;
+  const dx = x - joyOriginX;
+  const dy = y - joyOriginY;
+  const len = Math.hypot(dx, dy);
+  const k = len > lim ? lim / len : 1;
+  const mx = dx * k;
+  const my = dy * k;
+  joyX = mx / lim;
+  joyY = -my / lim;
+  $('stick').style.transform = `translate(${mx}px, ${my}px)`;
+}
+function hideJoy(){ pointer = null; joyX = 0; joyY = 0; joy.style.display='none'; $('stick').style.transform=''; }
+
+function collides(a, b){
+  direction.subVectors(b, a);
+  const len = direction.length();
+  if (!len) return false;
+  direction.normalize();
+  ray.set(a, direction);
+  ray.far = len + 1.3;
+  const candidates = [];
+  for (const o of obstacles) {
+    if (o.box.distanceToPoint(a) < len + 9) candidates.push(o.mesh);
+  }
+  return ray.intersectObjects(candidates, false).length > 0;
+}
+
+function setGauge(kmh){
+  const t = clamp(kmh / (58 * 3.6), 0, 1);
+  const deg = 140 + t * 210;
+  $('needleGroup').setAttribute('transform', `translate(85 85) rotate(${deg})`);
+}
+
+function updateFloatingDistance(){
+  distanceWorld.copy(player.position).add(new T.Vector3(0, 5.4, 0));
+  camera.updateMatrixWorld();
+  distanceWorld.project(camera);
+  const x = (distanceWorld.x * 0.5 + 0.5) * innerWidth;
+  const y = (-distanceWorld.y * 0.5 + 0.5) * innerHeight;
+  const visible = distanceWorld.z < 1;
+  $('floatingDistance').style.display = visible ? 'block' : 'none';
+  $('floatingDistance').style.left = x + 'px';
+  $('floatingDistance').style.top = y + 'px';
+  $('floatingDistance').textContent = Math.floor(distance) + 'М';
+}
+
+function projectToScreen(world, out={x:0,y:0}){
+  const v = world.clone().project(camera);
+  out.x = (v.x * 0.5 + 0.5) * innerWidth;
+  out.y = (-v.y * 0.5 + 0.5) * innerHeight;
+  return out;
+}
+
+function canStartAimFrom(x,y){
+  const p = projectToScreen(player.position.clone().add(new T.Vector3(0, 1.3, 0)));
+  return Math.hypot(x-p.x, y-p.y) <= 190;
+}
+
+function displayPowerValue(){
+  const threshold = 0.16;
+  if (pullRaw < threshold) return null;
+  return Math.round(20 + ((pullRaw - threshold) / (1 - threshold)) * 80);
+}
+
+function updatePullUI(){
+  const shown = displayPowerValue();
+  $('launch').hidden = !aiming || shown == null;
+  if (shown == null) {
+    $('power').textContent = '—';
+    $('pullfill').style.width = '0%';
+
+  } else {
+    $('power').textContent = shown + '%';
+    $('pullfill').style.width = shown + '%';
+
+  }
+}
+
+function beginAim(){
+  aiming = true;
+  running = false;
+  $('overlay').hidden = true;
+  $('launch').hidden = true;
+  pullRaw = 0;
+  previewYaw = 0;
+  previewPitch = 0.12;
+  previewDX = 0;
+  previewDY = 0;
+  updatePullUI();
+}
+
+function updateAimPreview(now = performance.now()){
+  const tremor = pullRaw > 0.10 ? Math.sin(now*0.05)*0.08*pullRaw : 0;
+  const tremor2 = pullRaw > 0.10 ? Math.cos(now*0.06)*0.05*pullRaw : 0;
+  const dragX = clamp(previewDX / 150, -1, 1);
+  const dragY = clamp(previewDY / 150, -1, 1);
+
+  player.position.copy(anchor).add(new T.Vector3(-dragX*1.7 + tremor, -Math.max(0, -dragY)*0.6 + tremor2, -2.4 - 10.5*pullRaw));
+  yaw = previewYaw;
+  pitch = previewPitch;
+  player.rotation.order='YXZ';
+  player.rotation.x = -pitch;
+  player.rotation.y = -yaw;
+  player.rotation.z = T.MathUtils.lerp(player.rotation.z, -dragX*0.20, 0.25);
+  updatePullUI();
+}
+
+function launchPig(){
+  if (!aiming) return;
+  aiming = false;
+  $('launch').hidden = true;
+  const power = displayPowerValue() ?? 20;
+  speed = (130 / 3.6) * Math.max(0.35, power / 100);
+  launchBoostTime = 0.95 + (power / 100) * 0.55;
+  pitch = clamp(previewPitch, -0.18, 0.92);
+  yaw = clamp(previewYaw, -1.0, 1.0);
+  targetPitch = pitch;
+  targetYaw = yaw;
+  sink = 0;
+  setRunning(true);
+}
+
+function updateLauncher(now=performance.now()){
+  if(!launcher) return;
+  launcher.position.copy(anchor).add(new T.Vector3(0,0,1));
+  const show = aiming || (!running && !crashed && distance===0);
+  launcher.visible = show || player.position.z < anchor.z + 35;
+  const wobble = aiming && pullRaw > 0.10 ? Math.sin(now*0.04)*0.06*pullRaw : 0;
+  for(const b of bands){
+    b.mesh.visible = show;
+    if(!show) continue;
+    const a = anchor.clone().add(new T.Vector3(b.side*3.25, 1.15, 0.95));
+    const end = player.position.clone().add(new T.Vector3(b.side*0.72, 1.35 + wobble, -0.05));
+    const delta = end.clone().sub(a);
+    b.mesh.position.copy(a).addScaledVector(delta,.5);
+    b.mesh.scale.set(1, delta.length(), 1);
+    b.mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), delta.normalize());
+  }
+}
+
+function updateBarrierWalls(){
+  if (!barrierWalls.length) return;
+  for (const w of barrierWalls) {
+    w.mesh.position.z = Math.floor(player.position.z / 220) * 220 + 220;
+    const dist = Math.abs((w.side * 260) - player.position.x);
+    const near = clamp(1 - (dist - 14) / 42, 0, 1);
+    w.mesh.material.opacity = near * 0.35;
+    w.mesh.visible = near > 0.02;
+  }
+}
+
+async function init(){
+  try {
+    async function asset(label, paths, instance){
+      let lastError;
+      for(const path of paths){
+        $('message').textContent = label + ' — ' + path;
+        try {
+          return await deadline(instance.loadAsync(path,e=>{
+            $('message').textContent = label+' — '+(e.total?Math.round(e.loaded/e.total*100)+'%':Math.round(e.loaded/1048576*10)/10+' МБ');
+          }), label);
+        } catch(e){ lastError = e; }
+      }
+      throw new Error(label + ': ' + paths.join(' / ') + ' — ' + (lastError?.message || lastError?.target?.src || 'файл недоступен'));
+    }
+
+    const pig = await asset('1/6 Свинья', ['BeePig.glb'], loader);
+    const color = await asset('2/6 Цвет свиньи', ['IMG_20261127_195210_864.png'], texLoader);
+    const normal = await asset('3/6 Рельеф свиньи', ['Pig_normal.png','TexturesPig/Pig_normal.png'], texLoader);
+    const textureCandidates = [];
+    const explicitTexture = new URLSearchParams(location.search).get('slingTexture');
+    if (explicitTexture) textureCandidates.push(explicitTexture);
+    if (!explicitTexture) {
+      try {
+        const response = await deadline(fetch('https://api.github.com/repos/fedorbezdenko-design/My-Flying-Pig/git/trees/main?recursive=1'), 'Список файлов GitHub', 8000);
+        if (response.ok) {
+          const listing = await response.json();
+          const matches = (listing.tree || []).filter(f => f.type === 'blob' && /\.(png|jpe?g|webp)$/i.test(f.path) && /slingshot|sling|rogat|рогат/i.test(f.path) && !/normal|roughness|metallic|occlusion|height|mask/i.test(f.path));
+          if(matches.length === 1) textureCandidates.push(matches[0].path.split('/').map(encodeURIComponent).join('/'));
+        }
+      } catch(e) { console.warn('Не удалось получить список файлов', e); }
+    }
+    if (!textureCandidates.length) throw new Error('Нужно точное имя текстуры рогатки на GitHub. Добавь к адресу игры ?slingTexture=ИМЯ_ФАЙЛА.png');
+    launcherTexture = await asset('4/6 Текстура рогатки', textureCandidates, texLoader);
+    const sling = await asset('5/6 Рогатка', ['slingshotbase.glb'], loader);
+    const map = await asset('6/6 Карта', ['LevelBoneIslandNewActual%20Variant.glb','LevelBoneIslandNewActual%2520Variant.glb'], loader);
+
+    color.colorSpace = T.SRGBColorSpace;
+    color.flipY = false;
+    normal.flipY = false;
+    launcherTexture.colorSpace = T.SRGBColorSpace;
+    launcherTexture.flipY = false;
+
+    pigModel = pig.scene;
+    pigModel.traverse(o => {
+      if (o.isMesh) {
+        o.material = new T.MeshStandardMaterial({ map: color, normalMap: normal, roughness: 0.86, metalness: 0.0 });
+        o.castShadow = false;
+        o.receiveShadow = false;
+      }
+    });
+    pigModel.rotation.set(-Math.PI / 2, 0, 0);
+    pigModel.scale.setScalar(3.5);
+    player.add(pigModel);
+
+    const box = new T.Box3().setFromObject(pigModel);
+    const center = box.getCenter(new T.Vector3());
+    pigModel.position.sub(center);
+    pigModel.position.y += 0.62;
+
+    const wings = createWoodenWings();
+    wings.scale.setScalar(1);
+    wings.position.set(0, box.max.y-center.y-0.12, 0.15);
+    player.add(wings);
+
+    const source = map.scene;
+    source.updateMatrixWorld(true);
+    const template = new T.Group();
+    source.traverse(o => {
+      if (!o.isMesh) return;
+      let p = o;
+      while (p) {
+        if (/RubiesHolder|BurgersHolder|Finish|LevelIntro|Fingers|LevelBoundaries|WindsHolder|GeneratedBalloonSpawns|Portal/i.test(p.name)) return;
+        p = p.parent;
+      }
+      const b = new T.Box3().setFromObject(o);
+      if (b.max.z < -60 || b.min.z > period || b.min.x > 500 || b.max.x < -500) return;
+      const clonedMat = o.material?.clone ? o.material.clone() : o.material;
+      if (clonedMat && clonedMat.color) clonedMat.color.multiplyScalar(1.08);
+      if (clonedMat && 'roughness' in clonedMat) clonedMat.roughness = Math.min(1, (clonedMat.roughness ?? 1) + 0.08);
+      const m = new T.Mesh(o.geometry, clonedMat);
+      m.matrix.copy(o.matrixWorld);
+      m.matrixAutoUpdate = false;
+      m.name = o.name;
+      template.add(m);
+    });
+
+    for (let i = 0; i < 3; i++) {
+      const root = template.clone(true);
+      scene.add(root);
+      root.updateMatrixWorld(true);
+      const items = [];
+      root.traverse(m => {
+        if (m.isMesh) {
+          const local = new T.Box3().setFromObject(m);
+          const ob = { mesh: m, local, box: local.clone() };
+          items.push(ob);
+          obstacles.push(ob);
+        }
+      });
+      chunks.push({ root, items });
+    }
+
+    launcher = new T.Group();
+    scene.add(launcher);
+    launcher.rotation.x = -0.08;
+    launcher.rotation.z = 0.04;
+    slingModel = sling.scene;
+    slingModel.rotation.x = -Math.PI/2;
+    slingModel.scale.setScalar(12);
+    slingModel.traverse(o => {
+      if (o.isMesh) {
+        o.material = new T.MeshStandardMaterial({ map: launcherTexture, roughness: 0.88, metalness: 0.0 });
+      }
+    });
+    launcher.add(slingModel);
+    const sb = new T.Box3().setFromObject(slingModel);
+    const sc = sb.getCenter(new T.Vector3());
+    slingModel.position.set(-sc.x, -sb.max.y, -sc.z);
+
+    for(const side of [-1,1]){
+      const bandMat = new T.MeshStandardMaterial({ color:0x5a352f, roughness:0.92, metalness:0.0 });
+      const mesh = new T.Mesh(new T.CylinderGeometry(.13,.13,1,10), bandMat);
+      scene.add(mesh);
+      bands.push({mesh,side});
+    }
+
+    createBarrierWalls();
+    reset();
+    ready = true;
+    $('message').textContent = ''; 
+    $('start').hidden = false;
+  } catch (e) {
+    console.error(e);
+    $('message').textContent = 'Ошибка загрузки: ' + (e?.target?.src || e?.message || String(e));
+  }
+}
+
+function startAimDrag(e){
+  aimPointerId = e.pointerId;
+  aimStartX = e.clientX;
+  aimStartY = e.clientY;
+  previewDX = 0; previewDY = 0; pullRaw = 0;
+  updateAimPreview();
+}
+
+function moveAimDrag(e){
+  if (e.pointerId !== aimPointerId) return;
+  previewDX = e.clientX - aimStartX;
+  previewDY = e.clientY - aimStartY;
+  pullRaw = clamp((Math.hypot(previewDX, previewDY) - 8) / 160, 0, 1);
+  previewYaw = clamp(previewDX / 185, -1.0, 1.0);
+  previewPitch = clamp(0.14 + (aimStartY - e.clientY) / 260, -0.12, 0.82);
+  updateAimPreview();
+}
+
+function endAimDrag(e){
+  if (e.pointerId !== aimPointerId) return;
+  aimPointerId = null;
+  launchPig();
+}
+
+function handlePointerDown(e){
+  if (e.target.closest && (e.target.closest('#overlay') || e.target.closest('#pause') || e.target.closest('#launch'))) return;
+
+  if (aiming) {
+    if (canStartAimFrom(e.clientX, e.clientY)) {
+      startAimDrag(e);
+      return;
+    }
+  }
+
+  if (running && !aiming) {
+    pointer = e.pointerId;
+    showJoy(e.clientX, e.clientY);
+    moveJoyAt(e.clientX, e.clientY);
+  }
+}
+function handlePointerMove(e){
+  if (aiming && e.pointerId === aimPointerId) {
+    moveAimDrag(e);
+    return;
+  }
+  if (running && e.pointerId === pointer) moveJoyAt(e.clientX, e.clientY);
+}
+function handlePointerUp(e){
+  if (aiming && e.pointerId === aimPointerId) {
+    endAimDrag(e);
+    return;
+  }
+  if (e.pointerId === pointer) hideJoy();
+}
+renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+window.addEventListener('pointermove', handlePointerMove, {passive:true});
+window.addEventListener('pointerup', handlePointerUp, {passive:true});
+window.addEventListener('pointercancel', handlePointerUp, {passive:true});
+
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - lastFrame) / 1000, 0.05);
+  lastFrame = now;
+
+  if (aiming) {
+    updateAimPreview(now);
+  }
+
+  if (running) {
+    const x = clamp(joyX + (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0), -1, 1);
+    const y = clamp(joyY + (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), -1, 1);
+    const dead = v => Math.abs(v) < .08 ? 0 : v;
+
+    targetPitch = clamp(targetPitch - dead(y) * dt * 2, -Math.PI/2, Math.PI/2);
+    targetYaw = clamp(targetYaw + dead(x) * dt * 2, -1.06, 1.06);
+    pitch = T.MathUtils.lerp(pitch, targetPitch, 1 - Math.exp(-dt * 4.2));
+    yaw = T.MathUtils.lerp(yaw, targetYaw, 1 - Math.exp(-dt * 3.9));
+
+    if (launchBoostTime > 0) {
+      launchBoostTime = Math.max(0, launchBoostTime - dt);
+      speed = Math.max(speed, launchBoostSpeed);
+    } else {
+      speed = clamp(speed + (-1.6 - 8.8 * Math.sin(pitch) - 0.00105 * speed * speed) * dt, 0, 58);
+    }
+    if(speed < 8) sink = Math.min(15, sink + 5.8 * dt); else sink = Math.max(0, sink - 5.4 * dt);
+
+    old.copy(player.position);
+    const horizontal = Math.cos(pitch) * speed;
+    player.position.x += -Math.sin(yaw) * horizontal * dt;
+    player.position.y += (Math.sin(pitch) * speed - sink) * dt;
+    player.position.z += Math.cos(yaw) * horizontal * dt;
+
+    const barrierHit = Math.abs(player.position.x) >= 256;
+    if (barrierHit) {
+      player.position.x = clamp(player.position.x, -256, 256);
+      fail('Удар о барьер!');
+    }
+
+    distance += player.position.distanceTo(old);
+    updateChunks();
+
+    if (!crashed && (collides(old, player.position) || player.position.y <= -40)) fail();
+
+    player.rotation.order='YXZ';
+    player.rotation.x = -pitch;
+    player.rotation.y = -yaw;
+    player.rotation.z = T.MathUtils.lerp(player.rotation.z, dead(x)*0.18, 1 - Math.exp(-dt * 4.2));
+
+    const kmh = Math.round(speed * 3.6);
+    $('speed').textContent = kmh;
+    setGauge(kmh);
+    updateBest();
+
+    cameraGoal.copy(player.position).add(new T.Vector3(Math.sin(yaw)*17, 9.2, -Math.cos(yaw)*17));
+    camera.position.lerp(cameraGoal, 1 - Math.exp(-dt * 2.4));
+  }
+
+  if (ready) {
+    updateLauncher(now);
+    updateBarrierWalls();
+    if (aiming) {
+      cameraGoal.copy(player.position).add(new T.Vector3(0, 8.8, -14.5));
+      camera.position.lerp(cameraGoal, 1 - Math.exp(-dt * 2.0));
+    }
+    target.copy(player.position).add(new T.Vector3(-Math.sin(yaw)*3.0, 1.6, Math.cos(yaw)*3.0));
+    lookTarget.lerp(target, 1 - Math.exp(-dt * 2.6));
+    camera.lookAt(lookTarget);
+    updateFloatingDistance();
+    for(const o of obstacles){ o.mesh.visible = o.box.distanceToPoint(player.position) < 900; }
+  }
+
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(frame);
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+await init();
+} catch(e) {
+  console.error(e);
+  msg.textContent = 'Ошибка запуска: ' + (e?.message || String(e));
+}
+</script>
+</body>
+</html>
